@@ -1,1 +1,110 @@
 # eric-robotics-detection-distance
+
+\# Object Detection + Distance Estimation for Robotics Navigation
+
+
+
+\*\*Author:\*\* Napa Chandana
+
+
+
+Detects \*\*cones, barriers and stop signs\*\*, estimates each object's distance from the camera using pinhole geometry, and benchmarks edge-friendly optimizations (ONNX, INT8).
+
+
+
+\## Pipeline
+
+1\. \*\*Data\*\* (`scripts/inspect\_dataset.py`, `scripts/merge\_datasets.py`): three Roboflow Universe datasets (CC BY 4.0) merged into one 3-class YOLO dataset (cone, barrier, stop\_sign). Extra classes (car, person, etc.) were dropped and duplicate cone class names merged.
+
+&#x20;  Train 1515 / valid 320 / test 103 images.
+
+2\. \*\*Detection\*\* (`scripts/train\_colab.py`): transfer learning, YOLO11n (COCO-pretrained) fine-tuned for 50 epochs at 640px on a Colab T4.
+
+3\. \*\*Distance\*\* (`src/distance.py`): pinhole model `distance = f\_px \* H\_real / h\_px`, with `f\_px = (W/2) / tan(HFOV/2)` and HFOV = 70 deg by default. Assumed real heights: cone 0.70 m, barrier 0.80 m, stop sign 0.75 m. Boxes are annotated like `Cone, 1.5m`.
+
+4\. \*\*Optimization\*\* (`scripts/optimize.py`, `scripts/quantize\_int8.py`): ONNX export and static INT8 quantization of the backbone/neck. The detection head is kept in FP32, because quantizing it dropped mAP to 0.
+
+
+
+\## Detection results (validation set, 320 images)
+
+| Class | mAP50 | mAP50-95 |
+
+|---|---|---|
+
+| cone | 0.961 | 0.762 |
+
+| barrier | 0.856 | 0.626 |
+
+| stop\_sign | 0.999 | 0.945 |
+
+| \*\*all\*\* | \*\*0.939\*\* | \*\*0.777\*\* |
+
+
+
+!\[training](results/results.png)
+
+!\[confusion](results/confusion\_matrix.png)
+
+
+
+\## Distance estimation demo
+
+!\[demo](results/distance/test\_road.jpg)
+
+
+
+Nearby barriers read \~1.8-1.9 m; the cones read farther (5.8 m and 8.8 m), increasing with distance as expected.
+
+
+
+\## Edge optimization: before vs after (CPU, my PC, batch 1, 640px)
+
+| Model | CPU FPS | mAP50 | mAP50-95 | Size MB |
+
+|---|---|---|---|---|
+
+| PyTorch FP32 | 18.1 | 0.940 | 0.779 | 5.5 |
+
+| ONNX FP32 | 20.8 | 0.932 | 0.771 | 10.7 |
+
+| ONNX INT8 | 25.3 | 0.931 | 0.764 | 4.5 |
+
+
+
+INT8 gives about 22% faster CPU inference than ONNX FP32 and a 58% smaller file, for under 0.01 mAP50 loss.
+
+Naively quantizing the whole graph (including the Detect head) gave mAP = 0.000.
+
+
+
+\## GPU vs CPU (Colab T4, 100 images, includes pre/post-processing)
+
+| Model | FPS |
+
+|---|---|
+
+| PyTorch FP32 (T4 GPU) | 63.9 |
+
+| PyTorch FP16 (T4 GPU) | 61.0 |
+
+| PyTorch FP32 (Colab CPU) | 8.0 |
+
+
+
+FP16 gave no gain here: with a nano model the pipeline is limited by image loading and pre/post-processing, not the network.
+
+
+
+\## Limitations
+
+\- Distances use fixed real-world object heights and an assumed 70 deg HFOV (no camera calibration), so absolute values are approximate. Calibrate focal length for real use.
+
+\- Many barrier images are product-style close-ups; the datasets are small, and the test split has no stop signs, so metrics are on the validation set.
+
+\- The same validation images were used for INT8 calibration (64 images) and for evaluation.
+
+
+
+\## Run
+

@@ -6,4 +6,5 @@ runs/
 *.tflite
 __pycache__/
 .venv/
-.ipynb_checkpoints/
+.ipynb_checkpoints/*.zip
+*.zip
