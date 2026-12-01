@@ -1,0 +1,9 @@
+data/
+runs/
+*.pt
+*.onnx
+*.engine
+*.tflite
+__pycache__/
+.venv/
+.ipynb_checkpoints/
