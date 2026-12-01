@@ -55,7 +55,20 @@ FP16 gave no gain here: with a nano model the pipeline is limited by image loadi
 - Distances use fixed real-world object heights and an assumed 70 deg HFOV (no camera calibration), so absolute values are approximate.
 - Many barrier images are product-style close-ups; the datasets are small, and the test split has no stop signs, so metrics are on the validation set.
 - The same validation images were used for INT8 calibration (64 images) and for evaluation.
+## Extra credit
 
+### Epipolar geometry: disparity-depth relation
+Derivation in [docs/epipolar_geometry.md](docs/epipolar_geometry.md): for a rectified stereo pair, `Z = f*B/d`, and the depth error grows as `Z^2/(f*B)` per pixel of disparity error. `scripts/epipolar_depth.py` verifies it numerically.
+
+![disparity-depth](results/disparity_depth.png)
+
+### Homography: bird's-eye view
+Note: a homography is only valid for points on the ground plane, so objects above the ground (barrier bodies) appear stretched; only the ground-contact points (dots) are geometrically meaningful. The distant cones fall outside the warped region for this 4-point choice.
+`src/birdseye.py` warps the road plane to a top-down view with a homography computed from 4 ground-plane points, and projects each detection's bottom-centre (its ground contact point) onto the bird's-eye view.
+
+![birdseye](results/birdseye/test_road_side_by_side.jpg)
+
+Optical flow was not attempted.
 ## Run
 
 ```
